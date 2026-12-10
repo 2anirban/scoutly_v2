@@ -1,0 +1,9 @@
+# Protects security, auth, one-way doors, tests, evals, migrations, and CI
+/app/auth.py            @2anirban
+/app/security.py        @2anirban
+/app/one_way_doors.py   @2anirban
+/app/telemetry.py       @2anirban
+/tests/                 @2anirban
+/evals/                 @2anirban
+/alembic/               @2anirban
+/.github/               @2anirban

@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "scoutly-api"
+    metrics_path: "/metrics"
+    static_configs:
+      # Prometheus runs inside Docker while uvicorn runs on your Windows host on port 8000
+      - targets: ["host.docker.internal:8000"]
