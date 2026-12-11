@@ -32,7 +32,8 @@ def _create_user_and_headers() -> tuple[int, dict[str, str]]:
     return cid, {"Authorization": f"Bearer {token}"}
 
 
-def test_scout_sanitizes_markdown_blocks_ssrf_deduplicates_and_emits_otel_spans():
+def test_scout_sanitizes_markdown_blocks_ssrf_deduplicates_and_emits_otel_spans(monkeypatch):
+    monkeypatch.setenv("AGENT_SCOUT_MODE", "live")
     scout_rate_limiter.reset()
     cid, headers = _create_user_and_headers()
     exporter = InMemorySpanExporter()

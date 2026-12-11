@@ -1,8 +1,8 @@
-"""FastAPI entrypoint for Scoutly + OpenTelemetry (through Slice 3)."""
+"""FastAPI entrypoint for Scoutly + OpenTelemetry."""
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -130,3 +130,50 @@ def scout_jobs(
         owner,
         instruments=telemetry_instruments,
     )
+
+
+@app.get(
+    "/candidates/{candidate_id}/jobs",
+    response_model=List[schemas.JobMatchResponse],
+    tags=["Job Matches"],
+)
+def list_jobs(
+    candidate_id: int,
+    status_filter: Optional[schemas.JobStatus] = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    return services.list_candidate_jobs(db, owner.id, status_filter=status_filter)
+
+
+@app.patch(
+    "/candidates/{candidate_id}/jobs/{job_id}/status",
+    response_model=schemas.JobMatchResponse,
+    tags=["Job Matches"],
+)
+def update_job_status(
+    candidate_id: int,
+    job_id: int,
+    payload: schemas.JobMatchStatusUpdate,
+    db: Session = Depends(get_db),
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    return services.update_job_status(db, owner.id, job_id, payload.status)
+
+
+@app.delete(
+    "/candidates/{candidate_id}/jobs/{job_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Job Matches"],
+)
+def delete_job(
+    candidate_id: int,
+    job_id: int,
+    db: Session = Depends(get_db),
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    services.delete_job_match(db, owner.id, job_id)
+

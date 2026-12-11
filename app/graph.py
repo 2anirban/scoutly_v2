@@ -97,6 +97,10 @@ def _invoke_structured(schema_cls: type[BaseModel], prompt: str, span: trace.Spa
                     span.set_attribute("gen_ai.usage.input_tokens", int(usage["input_tokens"]))
                 if "output_tokens" in usage:
                     span.set_attribute("gen_ai.usage.output_tokens", int(usage["output_tokens"]))
+            if out.get("parsing_error"):
+                raise out["parsing_error"]
+            if out["parsed"] is None:
+                raise ValueError(f"LLM returned empty structured output for {schema_cls.__name__}")
             return out["parsed"]
         return out
     except TypeError:
