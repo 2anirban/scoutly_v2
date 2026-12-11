@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for Scoutly + OpenTelemetry (through Slice 2)."""
+"""FastAPI entrypoint for Scoutly + OpenTelemetry (through Slice 3)."""
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -11,6 +11,7 @@ from app.auth import get_current_candidate, require_owner
 from app.db import engine, get_db
 from app.middleware import ObservabilityAndBodyLimitMiddleware
 from app.models import Candidate
+from app.rate_limit import scout_rate_limiter
 from app.telemetry import setup_telemetry, shutdown_telemetry
 
 
@@ -110,3 +111,22 @@ def delete_candidate(
 ):
     owner = require_owner(candidate_id, current)
     services.delete_candidate_with_guard(db, owner, x_approval_id)
+
+
+@app.post(
+    "/candidates/{candidate_id}/scout",
+    response_model=schemas.AgentScoutResponse,
+    tags=["AI Job Agent"],
+)
+def scout_jobs(
+    candidate_id: int,
+    db: Session = Depends(get_db),
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    scout_rate_limiter.check_or_raise(f"scout:{owner.id}")
+    return services.run_job_scout_for_candidate(
+        db,
+        owner,
+        instruments=telemetry_instruments,
+    )
