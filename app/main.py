@@ -1,12 +1,16 @@
-"""FastAPI entrypoint for Scoutly + OpenTelemetry (Slice 1)."""
+"""FastAPI entrypoint for Scoutly + OpenTelemetry (through Slice 2)."""
 from contextlib import asynccontextmanager
+from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app import schemas, services
+from app.auth import get_current_candidate, require_owner
 from app.db import engine, get_db
 from app.middleware import ObservabilityAndBodyLimitMiddleware
+from app.models import Candidate
 from app.telemetry import setup_telemetry, shutdown_telemetry
 
 
@@ -43,3 +47,66 @@ def readiness(db: Session = Depends(get_db)):
         return {"status": "ready"}
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database not ready.") from exc
+
+
+@app.post(
+    "/auth/signup",
+    response_model=schemas.CandidateResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Auth"],
+)
+def signup(payload: schemas.CandidateSignup, db: Session = Depends(get_db)):
+    return services.signup_candidate(db, payload)
+
+
+@app.post("/auth/login", response_model=schemas.TokenResponse, tags=["Auth"])
+def login(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
+    return services.login_candidate(db, payload)
+
+
+@app.get("/candidates/{candidate_id}", response_model=schemas.CandidateResponse, tags=["Candidates"])
+def get_candidate(
+    candidate_id: int,
+    current: Candidate = Depends(get_current_candidate),
+):
+    return require_owner(candidate_id, current)
+
+
+@app.patch("/candidates/{candidate_id}", response_model=schemas.CandidateResponse, tags=["Candidates"])
+def patch_candidate(
+    candidate_id: int,
+    payload: schemas.CandidateUpdate,
+    db: Session = Depends(get_db),
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    return services.update_candidate(db, owner, payload)
+
+
+@app.post(
+    "/candidates/{candidate_id}/delete-approval",
+    response_model=schemas.DeleteApprovalResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Candidates"],
+)
+def create_delete_approval(
+    candidate_id: int,
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    return services.mint_delete_approval(owner)
+
+
+@app.delete(
+    "/candidates/{candidate_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["Candidates"],
+)
+def delete_candidate(
+    candidate_id: int,
+    x_approval_id: Optional[str] = Header(default=None, alias="X-Approval-Id"),
+    db: Session = Depends(get_db),
+    current: Candidate = Depends(get_current_candidate),
+):
+    owner = require_owner(candidate_id, current)
+    services.delete_candidate_with_guard(db, owner, x_approval_id)
