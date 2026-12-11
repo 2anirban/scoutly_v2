@@ -1,4 +1,4 @@
-"""Business logic & Postgres CRUD layer for Scoutly (through Slice 3)."""
+"""Business logic & Postgres CRUD layer for Scoutly (all Slices 1-4)."""
 import os
 import time
 from datetime import datetime, timezone
@@ -301,3 +301,46 @@ def run_job_scout_for_candidate(
             "shadow": False,
             "jobs_found": saved_matches,
         }
+
+
+def list_candidate_jobs(
+    db: Session,
+    candidate_id: int,
+    status_filter: str | None = None,
+) -> List[JobMatch]:
+    with tracer.start_as_current_span("service.list_candidate_jobs"):
+        stmt = select(JobMatch).where(JobMatch.candidate_id == candidate_id)
+        if status_filter:
+            stmt = stmt.where(JobMatch.status == status_filter)
+        return list(db.scalars(stmt.order_by(JobMatch.match_score.desc())).all())
+
+
+def update_job_status(db: Session, candidate_id: int, job_id: int, new_status: str) -> JobMatch:
+    with tracer.start_as_current_span("service.update_job_status"):
+        job = db.scalars(
+            select(JobMatch).where(JobMatch.id == job_id, JobMatch.candidate_id == candidate_id)
+        ).first()
+        if not job:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Job match {job_id} not found.",
+            )
+        job.status = new_status
+        db.commit()
+        db.refresh(job)
+        return job
+
+
+def delete_job_match(db: Session, candidate_id: int, job_id: int) -> None:
+    with tracer.start_as_current_span("service.delete_job_match"):
+        job = db.scalars(
+            select(JobMatch).where(JobMatch.id == job_id, JobMatch.candidate_id == candidate_id)
+        ).first()
+        if not job:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Job match {job_id} not found.",
+            )
+        db.delete(job)
+        db.commit()
+

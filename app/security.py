@@ -4,7 +4,9 @@ import re
 import socket
 from urllib.parse import urlparse
 
-_MD_IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(\s*<?(?:https?:)?//[^)>\s]+>?\s*\)", re.IGNORECASE)
+_MD_IMAGE_RE = re.compile(
+    r"!\[([^\]]*)\]\(\s*<?(?:https?:)?//[^)>\s]+>?(?:\s+[^)]*)?\)", re.IGNORECASE
+)
 _HTML_IMG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 
 
